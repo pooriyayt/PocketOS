@@ -304,14 +304,17 @@ private fun HomeHeader(state: HomeUiState, onSearch: () -> Unit, onProfile: () -
         }
         GlassIconButton(Icons.Rounded.Search, stringResource(R.string.search), onSearch)
         Spacer(Modifier.width(Spacing.xs))
-        val initials = (name ?: "").trim().split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
-        ProfileButton(initials, stringResource(R.string.account_and_settings), onProfile)
+        ProfileButton(
+            photoPath = state.settings.profilePhotoPath,
+            displayName = name.orEmpty(),
+            label = stringResource(R.string.account_and_settings),
+            onClick = onProfile,
+        )
     }
 }
 
 @Composable
-private fun ProfileButton(initials: String, label: String, onClick: () -> Unit) {
-    val c = LocalPocketColors.current
+private fun ProfileButton(photoPath: String, displayName: String, label: String, onClick: () -> Unit) {
     val haptics = LocalHaptics.current
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Box(
@@ -320,7 +323,6 @@ private fun ProfileButton(initials: String, label: String, onClick: () -> Unit) 
             .padding(2.dp)
             .pressFeedback(interaction, CircleShape)
             .clip(CircleShape)
-            .background(c.brandGradient)
             .selectable(false, role = androidx.compose.ui.semantics.Role.Button, interactionSource = interaction, indication = null) {
                 haptics.perform(HapticType.LightTap)
                 onClick()
@@ -328,11 +330,11 @@ private fun ProfileButton(initials: String, label: String, onClick: () -> Unit) 
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        if (initials.isEmpty()) {
-            Icon(Icons.Rounded.Person, null, tint = c.onAccent, modifier = Modifier.size(22.dp))
-        } else {
-            Text(initials, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = c.onAccent)
-        }
+        app.pocketos.ui.components.ProfileAvatar(
+            photoPath = photoPath,
+            displayName = displayName,
+            size = 44.dp,
+        )
     }
 }
 

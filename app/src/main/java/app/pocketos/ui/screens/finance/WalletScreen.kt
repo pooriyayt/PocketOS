@@ -1,5 +1,13 @@
 package app.pocketos.ui.screens.finance
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.foundation.Canvas
@@ -64,11 +72,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,8 +89,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import app.pocketos.R
+import app.pocketos.core.media.LocalImageStore
 import app.pocketos.core.money.Currencies
 import app.pocketos.core.money.MoneyFormatter
+import app.pocketos.domain.finance.BankCatalog
+import app.pocketos.domain.finance.BankInfo
 import app.pocketos.domain.finance.FinanceCalculator
 import app.pocketos.domain.finance.MonthPeriod
 import app.pocketos.domain.finance.Transaction
@@ -456,7 +470,7 @@ internal fun WalletContent(
                     WalletCard(
                         w,
                         FinanceCalculator.balance(w, txs),
-                        Modifier.width(200.dp).selectable(false, role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null) { onEditWallet(w) },
+                        Modifier.width(224.dp).selectable(false, role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null) { onEditWallet(w) },
                     )
                 }
                 item(key = "add") {
@@ -731,8 +745,12 @@ private fun TransactionRow(tx: Transaction, wallets: Map<String, Wallet>, onClic
 @Composable
 private fun WalletEditorSheet(existing: Wallet?, defaultCurrency: String, onDismiss: () -> Unit) {
     val container = LocalAppContainer.current
+    val ui = LocalAppUi.current
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val c = LocalPocketColors.current
     val f = LocalFormatter.current
+    val isPersian = f.locale.language == "fa"
     val haptics = LocalHaptics.current
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf(existing?.name.orEmpty()) }
@@ -740,22 +758,82 @@ private fun WalletEditorSheet(existing: Wallet?, defaultCurrency: String, onDism
     var currency by rememberSaveable { mutableStateOf(existing?.currency ?: defaultCurrency) }
     var balance by rememberSaveable { mutableStateOf(existing?.let { MoneyFormatter.formatPlain(it.openingBalanceMinor, it.currency) }.orEmpty()) }
     var color by rememberSaveable { mutableStateOf(existing?.color ?: walletPalette[1]) }
+    var bankId by rememberSaveable { mutableStateOf(existing?.bankId) }
+    var bankAutoDetected by rememberSaveable { mutableStateOf(false) }
+    var cardNumber by rememberSaveable { mutableStateOf(existing?.cardNumber.orEmpty()) }
+    var shebaNumber by rememberSaveable { mutableStateOf(existing?.shebaNumber.orEmpty()) }
+    var accountNumber by rememberSaveable { mutableStateOf(existing?.accountNumber.orEmpty()) }
+    var cardImagePath by rememberSaveable { mutableStateOf(existing?.cardImagePath) }
     var pickCurrency by remember { mutableStateOf(false) }
+    var pickBank by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val transactions by container.finance.transactions.collectAsState(initial = emptyList())
+
+    val cardPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val saved = LocalImageStore.savePickedImage(context, uri, folder = "cards", maxDimensionPx = 960)
+                if (saved != null) {
+                    if (!cardImagePath.isNullOrBlank() && cardImagePath != existing?.cardImagePath) {
+                        LocalImageStore.deleteFile(context, cardImagePath)
+                    }
+                    cardImagePath = saved
+                }
+            }
+        }
+    }
 
     GlassBottomSheet(onDismiss = onDismiss, title = stringResource(if (existing == null) R.string.add_wallet else R.string.edit_wallet)) {
         Column(Modifier.fillMaxWidth()) {
             // Live preview of the card being designed.
             val preview = Wallet(
-                id = existing?.id ?: "preview", name = name.ifBlank { walletTypeName(type) }, type = type, currency = currency,
-                openingBalanceMinor = MoneyFormatter.parse(balance.ifEmpty { "0" }, currency) ?: 0, color = color, sortOrder = 0, archived = false,
-                createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH,
+                id = existing?.id ?: "preview",
+                name = name.ifBlank { walletTypeName(type) },
+                type = type,
+                currency = currency,
+                openingBalanceMinor = MoneyFormatter.parse(balance.ifEmpty { "0" }, currency) ?: 0,
+                color = color,
+                sortOrder = 0,
+                archived = false,
+                createdAt = java.time.Instant.EPOCH,
+                updatedAt = java.time.Instant.EPOCH,
+                bankId = bankId,
+                cardNumber = cardNumber.ifBlank { null },
+                shebaNumber = shebaNumber.ifBlank { null },
+                accountNumber = accountNumber.ifBlank { null },
+                cardImagePath = cardImagePath,
             )
             val previewBalance = if (existing != null) {
                 FinanceCalculator.balance(preview, transactions)
             } else preview.openingBalanceMinor
             WalletCard(preview, previewBalance, Modifier.fillMaxWidth())
+
+            if (cardNumber.isNotBlank() || shebaNumber.isNotBlank() || accountNumber.isNotBlank()) {
+                Spacer(Modifier.height(Spacing.sm))
+                val copiedMsg = stringResource(R.string.copied_to_clipboard)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    listOf(
+                        stringResource(R.string.copy_card_number) to cardNumber,
+                        stringResource(R.string.copy_sheba) to shebaNumber,
+                        stringResource(R.string.copy_account_number) to accountNumber,
+                    ).filter { it.second.isNotBlank() }.forEach { (chipLabel, valueToCopy) ->
+                        app.pocketos.ui.design.GlassChip(
+                            text = chipLabel,
+                            selected = false,
+                            onClick = {
+                                clipboard.setText(AnnotatedString(valueToCopy))
+                                haptics.perform(HapticType.LightTap)
+                                scope.launch { ui.snackbar.showSnackbar(copiedMsg) }
+                            },
+                            leading = { Icon(Icons.Rounded.ContentCopy, null, tint = c.accent, modifier = Modifier.size(14.dp)) },
+                        )
+                    }
+                }
+            }
+
             Spacer(Modifier.height(Spacing.lg))
 
             GlassTextField(name, { name = it.take(60) }, label = stringResource(R.string.wallet_name), placeholder = stringResource(R.string.wallet_name_hint))
@@ -767,6 +845,96 @@ private fun WalletEditorSheet(existing: Wallet?, defaultCurrency: String, onDism
                         walletTypeName(t), t == type, { type = t },
                         leading = { Icon(walletTypeIcon(t), null, tint = if (t == type) c.accent else c.textSecondary, modifier = Modifier.size(16.dp)) },
                     )
+                }
+            }
+            if (type != WalletType.CASH) {
+                Spacer(Modifier.height(Spacing.md))
+                val selectedBank = BankCatalog.find(bankId)
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    level = GlassLevel.L1,
+                    contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
+                    onClick = { pickBank = true },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (selectedBank != null) {
+                            BankLogo(selectedBank, size = 32.dp)
+                            Spacer(Modifier.width(Spacing.md))
+                            Text(selectedBank.localizedName(isPersian), style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.weight(1f))
+                        } else {
+                            Icon(Icons.Rounded.AccountBalance, null, tint = c.textSecondary, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(Spacing.md))
+                            Text(stringResource(R.string.select_bank), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.weight(1f))
+                        }
+                        Icon(
+                            if (LocalLayoutDirection.current == LayoutDirection.Rtl) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            null,
+                            tint = c.textTertiary,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Spacing.sm))
+                GlassTextField(
+                    value = cardNumber,
+                    onValueChange = { raw ->
+                        val digits = BankCatalog.sanitizeCardDigits(raw)
+                        cardNumber = digits
+                        if (bankId == null || bankAutoDetected) {
+                            val detected = BankCatalog.detectFromCardNumber(digits)
+                            if (detected != null) {
+                                bankId = detected.id
+                                bankAutoDetected = true
+                            }
+                        }
+                    },
+                    label = stringResource(R.string.card_number),
+                    placeholder = "6037 99•• •••• ••••",
+                    keyboardType = KeyboardType.Number,
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                GlassTextField(
+                    value = shebaNumber,
+                    onValueChange = { shebaNumber = BankCatalog.sanitizeSheba(it) },
+                    label = stringResource(R.string.sheba_number),
+                    placeholder = "IR000000000000000000000000",
+                    keyboardType = KeyboardType.Ascii,
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                GlassTextField(
+                    value = accountNumber,
+                    onValueChange = { accountNumber = BankCatalog.normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '-' || ch == '.' }.take(30) },
+                    label = stringResource(R.string.account_number),
+                    placeholder = stringResource(R.string.account_number_hint),
+                    keyboardType = KeyboardType.Number,
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PocketButton(
+                        text = stringResource(if (cardImagePath.isNullOrBlank()) R.string.add_card_photo else R.string.change_card_photo),
+                        onClick = {
+                            container.appLock.allowExternalActivity()
+                            cardPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        style = ButtonStyle.Glass,
+                        icon = Icons.Rounded.CameraAlt,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!cardImagePath.isNullOrBlank()) {
+                        GlassIconButton(
+                            icon = Icons.Rounded.DeleteOutline,
+                            contentDescription = stringResource(R.string.remove_photo),
+                            onClick = {
+                                if (cardImagePath != existing?.cardImagePath) {
+                                    LocalImageStore.deleteFile(context, cardImagePath)
+                                }
+                                cardImagePath = null
+                            },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(Spacing.md))
@@ -821,6 +989,9 @@ private fun WalletEditorSheet(existing: Wallet?, defaultCurrency: String, onDism
                 {
                     scope.launch {
                         val now = java.time.Instant.now()
+                        if (!existing?.cardImagePath.isNullOrBlank() && existing?.cardImagePath != cardImagePath) {
+                            LocalImageStore.deleteFile(context, existing?.cardImagePath)
+                        }
                         container.finance.saveWallet(
                             preview.copy(
                                 id = existing?.id ?: container.finance.newId(),
@@ -845,6 +1016,21 @@ private fun WalletEditorSheet(existing: Wallet?, defaultCurrency: String, onDism
         }
     }
 
+    if (pickBank) {
+        BankPickerSheet(
+            selectedBankId = bankId,
+            isPersian = isPersian,
+            onPick = { picked ->
+                bankId = picked?.id
+                bankAutoDetected = false
+                if (picked != null && name.isBlank()) {
+                    name = picked.localizedName(isPersian)
+                }
+                pickBank = false
+            },
+            onDismiss = { pickBank = false },
+        )
+    }
     if (pickCurrency) {
         CurrencyPickerSheet(
             selected = currency,
@@ -872,6 +1058,72 @@ private fun WalletEditorSheet(existing: Wallet?, defaultCurrency: String, onDism
             dismissText = stringResource(R.string.cancel),
             destructive = true,
         )
+    }
+}
+
+@Composable
+private fun BankPickerSheet(
+    selectedBankId: String?,
+    isPersian: Boolean,
+    onPick: (BankInfo?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = LocalPocketColors.current
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) BankCatalog.all
+        else BankCatalog.all.filter {
+            it.enName.lowercase().contains(q) || it.faName.contains(q) || it.shortCode.lowercase().contains(q)
+        }
+    }
+
+    GlassBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.select_bank)) {
+        Column(Modifier.fillMaxWidth()) {
+            GlassTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = stringResource(R.string.search),
+                placeholder = stringResource(R.string.search_bank_hint),
+            )
+            Spacer(Modifier.height(Spacing.md))
+            if (selectedBankId != null) {
+                PocketButton(
+                    text = stringResource(R.string.clear_bank_selection),
+                    onClick = { onPick(null) },
+                    style = ButtonStyle.Text,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                filtered.forEach { bank ->
+                    val selected = bank.id == selectedBankId
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        level = if (selected) GlassLevel.L2 else GlassLevel.L1,
+                        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
+                        onClick = { onPick(bank) },
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BankLogo(bank, size = 34.dp)
+                            Spacer(Modifier.width(Spacing.md))
+                            Text(
+                                bank.localizedName(isPersian),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = c.textPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (selected) {
+                                Icon(Icons.Rounded.Check, null, tint = c.accent)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -53,6 +53,7 @@ data class AppSettings(
     val guidedTourDismissed: Boolean = false,
     val firstRunHintDismissed: Boolean = false,
     val displayName: String = "",
+    val profilePhotoPath: String = "",
     val defaultCurrency: String = "USD",
     val reminderDefaultTime: LocalTime = LocalTime.of(9, 0),
     val renewalReminderTime: LocalTime = LocalTime.of(9, 0),
@@ -92,6 +93,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val tourDismissed = booleanPreferencesKey("guided_tour_dismissed")
         val firstRunHint = booleanPreferencesKey("first_run_hint_dismissed")
         val displayName = stringPreferencesKey("display_name")
+        val profilePhotoPath = stringPreferencesKey("profile_photo_path")
         val currency = stringPreferencesKey("default_currency")
         val reminderTime = stringPreferencesKey("reminder_default_time")
         val renewalTime = stringPreferencesKey("renewal_reminder_time")
@@ -132,6 +134,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             guidedTourDismissed = this[K.tourDismissed] ?: d.guidedTourDismissed,
             firstRunHintDismissed = this[K.firstRunHint] ?: d.firstRunHintDismissed,
             displayName = this[K.displayName] ?: d.displayName,
+            profilePhotoPath = this[K.profilePhotoPath] ?: d.profilePhotoPath,
             defaultCurrency = this[K.currency] ?: d.defaultCurrency,
             reminderDefaultTime = this[K.reminderTime]?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: d.reminderDefaultTime,
             renewalReminderTime = this[K.renewalTime]?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: d.renewalReminderTime,
@@ -173,6 +176,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             p[K.tourDismissed] = n.guidedTourDismissed
             p[K.firstRunHint] = n.firstRunHintDismissed
             p[K.displayName] = n.displayName.take(80)
+            p[K.profilePhotoPath] = n.profilePhotoPath
             p[K.currency] = n.defaultCurrency
             p[K.reminderTime] = n.reminderDefaultTime.toString()
             p[K.renewalTime] = n.renewalReminderTime.toString()

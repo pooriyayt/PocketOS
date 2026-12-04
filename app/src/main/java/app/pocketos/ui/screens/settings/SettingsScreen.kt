@@ -1,5 +1,10 @@
 package app.pocketos.ui.screens.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -9,15 +14,34 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pocketos.core.media.LocalImageStore
 import app.pocketos.ui.components.GradientCard
+import app.pocketos.ui.components.ProfileAvatar
+import app.pocketos.ui.design.ButtonStyle
+import app.pocketos.ui.design.GlassBottomSheet
+import app.pocketos.ui.design.GlassTextField
+import app.pocketos.ui.design.HapticType
+import app.pocketos.ui.design.LocalHaptics
+import app.pocketos.ui.design.PocketButton
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -59,6 +83,7 @@ fun SettingsScreen(nav: NavController) {
     val container = LocalAppContainer.current
     val settings by container.settings.settings.collectAsState(initial = container.latestSettings)
     val c = LocalPocketColors.current
+    var showProfileEditor by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Spacing.gutter)) {
         item { Spacer(Modifier.statusBarsPadding().height(Spacing.lg)) }
@@ -80,16 +105,18 @@ fun SettingsScreen(nav: NavController) {
             }
         }
         item {
-            GradientCard(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
+            GradientCard(
+                Modifier.fillMaxWidth().padding(top = Spacing.lg),
+                onClick = { showProfileEditor = true },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val initials = settings.displayName.trim().split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
-                        if (initials.isEmpty()) Icon(Icons.Rounded.Shield, null, tint = Color.White, modifier = Modifier.size(26.dp))
-                        else Text(initials, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
+                    ProfileAvatar(
+                        photoPath = settings.profilePhotoPath,
+                        displayName = settings.displayName,
+                        size = 56.dp,
+                        fallbackIcon = Icons.Rounded.Shield,
+                        translucentWhite = true,
+                    )
                     Spacer(Modifier.width(Spacing.lg))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -99,7 +126,17 @@ fun SettingsScreen(nav: NavController) {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(stringResource(R.string.privacy_first_tagline), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                        Text(
+                            stringResource(R.string.tap_to_edit_profile),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.85f),
+                        )
+                    }
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.edit_profile), tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -178,5 +215,127 @@ fun SettingsScreen(nav: NavController) {
             }
         }
         item { BottomClearance() }
+    }
+
+    if (showProfileEditor) {
+        ProfileEditorSheet(
+            initialName = settings.displayName,
+            initialPhotoPath = settings.profilePhotoPath,
+            onDismiss = { showProfileEditor = false },
+        )
+    }
+}
+
+@Composable
+private fun ProfileEditorSheet(
+    initialName: String,
+    initialPhotoPath: String,
+    onDismiss: () -> Unit,
+) {
+    val container = LocalAppContainer.current
+    val context = LocalContext.current
+    val haptics = LocalHaptics.current
+    val c = LocalPocketColors.current
+    val scope = rememberCoroutineScope()
+
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var photoPath by rememberSaveable { mutableStateOf(initialPhotoPath) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val saved = LocalImageStore.savePickedImage(context, uri, folder = "profile", maxDimensionPx = 512)
+                if (saved != null) {
+                    if (photoPath.isNotBlank() && photoPath != initialPhotoPath) {
+                        LocalImageStore.deleteFile(context, photoPath)
+                    }
+                    photoPath = saved
+                }
+            }
+        }
+    }
+
+    GlassBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.edit_profile)) {
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .size(96.dp)
+                    .clickable {
+                        container.appLock.allowExternalActivity()
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                ProfileAvatar(
+                    photoPath = photoPath,
+                    displayName = name,
+                    size = 96.dp,
+                )
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(c.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.CameraAlt, contentDescription = stringResource(R.string.change_photo), tint = c.onAccent, modifier = Modifier.size(16.dp))
+                }
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                PocketButton(
+                    stringResource(R.string.change_photo),
+                    {
+                        container.appLock.allowExternalActivity()
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    style = ButtonStyle.Text,
+                    icon = Icons.Rounded.CameraAlt,
+                )
+                if (photoPath.isNotBlank()) {
+                    PocketButton(
+                        stringResource(R.string.remove_photo),
+                        {
+                            if (photoPath != initialPhotoPath) {
+                                LocalImageStore.deleteFile(context, photoPath)
+                            }
+                            photoPath = ""
+                        },
+                        style = ButtonStyle.Text,
+                        icon = Icons.Rounded.DeleteOutline,
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.md))
+            GlassTextField(
+                value = name,
+                onValueChange = { name = it.take(80) },
+                label = stringResource(R.string.profile_name),
+                placeholder = stringResource(R.string.profile_name_hint),
+            )
+            Spacer(Modifier.height(Spacing.xl))
+            PocketButton(
+                stringResource(R.string.save),
+                {
+                    scope.launch {
+                        val trimmed = name.trim()
+                        if (initialPhotoPath.isNotBlank() && initialPhotoPath != photoPath) {
+                            LocalImageStore.deleteFile(context, initialPhotoPath)
+                        }
+                        container.settings.update {
+                            it.copy(displayName = trimmed, profilePhotoPath = photoPath)
+                        }
+                        haptics.perform(HapticType.Success)
+                        onDismiss()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.Check,
+                haptic = HapticType.Confirm,
+            )
+        }
     }
 }

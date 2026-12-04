@@ -1196,4 +1196,27 @@
     <string name="split_expense_payer_and_count">پرداخت توسط %1$s • سهم %2$s نفر</string>
     <string name="split_all_balances_zero">هیچ فردی به دیگری بدهکار نیست</string>
     <string name="split_added_to_debts">در بخش طلب و بدهی‌ها ثبت شد</string>
+
+    <!-- Profile -->
+    <string name="tap_to_edit_profile">برای تنظیم نام و عکس پروفایل لمس کنید</string>
+    <string name="edit_profile">ویرایش پروفایل</string>
+    <string name="change_photo">تغییر عکس</string>
+    <string name="remove_photo">حذف عکس</string>
+    <string name="profile_name">نام نمایشی</string>
+    <string name="profile_name_hint">نام شما</string>
+
+    <!-- Bank cards & account numbers -->
+    <string name="copied_to_clipboard">در حافظه کپی شد</string>
+    <string name="copy_card_number">کپی کارت</string>
+    <string name="copy_sheba">کپی شبا</string>
+    <string name="copy_account_number">کپی حساب</string>
+    <string name="select_bank">انتخاب بانک</string>
+    <string name="card_number">شماره کارت</string>
+    <string name="sheba_number">شماره شبا (IBAN)</string>
+    <string name="account_number">شماره حساب</string>
+    <string name="account_number_hint">اختیاری</string>
+    <string name="add_card_photo">افزودن عکس کارت</string>
+    <string name="change_card_photo">تغییر عکس کارت</string>
+    <string name="search_bank_hint">نام بانک…</string>
+    <string name="clear_bank_selection">حذف انتخاب بانک</string>
 </resources>

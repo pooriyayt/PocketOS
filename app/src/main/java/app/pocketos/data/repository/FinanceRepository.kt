@@ -352,6 +352,11 @@ fun WalletEntity.toDomain() = Wallet(
     archived = archived,
     createdAt = Instant.ofEpochMilli(createdAt),
     updatedAt = Instant.ofEpochMilli(updatedAt),
+    bankId = bankId,
+    cardNumber = cardNumber,
+    shebaNumber = shebaNumber,
+    accountNumber = accountNumber,
+    cardImagePath = cardImagePath,
 )
 
 fun Wallet.toEntity() = WalletEntity(
@@ -365,6 +370,11 @@ fun Wallet.toEntity() = WalletEntity(
     archived = archived,
     createdAt = createdAt.toEpochMilli(),
     updatedAt = updatedAt.toEpochMilli(),
+    bankId = bankId,
+    cardNumber = cardNumber,
+    shebaNumber = shebaNumber,
+    accountNumber = accountNumber,
+    cardImagePath = cardImagePath,
 )
 
 fun TransactionEntity.toDomain() = Transaction(

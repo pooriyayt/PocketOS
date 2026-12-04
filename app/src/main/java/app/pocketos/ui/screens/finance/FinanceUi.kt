@@ -1,14 +1,19 @@
 package app.pocketos.ui.screens.finance
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,12 +57,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pocketos.R
+import app.pocketos.domain.finance.BankCatalog
+import app.pocketos.domain.finance.BankInfo
+import app.pocketos.ui.components.rememberLocalBitmap
 import app.pocketos.core.money.Currencies
 import app.pocketos.domain.finance.FinanceCategories
 import app.pocketos.domain.finance.TxType
@@ -184,43 +195,99 @@ fun signedMoney(type: TxType, amountMinor: Long, currency: String): String {
 // ----------------------------------------------------------- Wallet card
 
 /**
- * A wallet drawn like a premium bank card: its own gradient, light blooms,
- * a type glyph, the name and the live balance.
+ * A wallet drawn like a premium bank card: its own gradient (or bank brand gradient /
+ * custom card photo), bank logo, masked card number, name and live balance.
  */
 @Composable
 fun WalletCard(wallet: Wallet, balanceMinor: Long, modifier: Modifier = Modifier) {
     val f = LocalFormatter.current
-    val base = walletColor(wallet)
+    val isPersian = f.locale.language == "fa"
+    val bank = BankCatalog.find(wallet.bankId)
+    val cardBitmap = rememberLocalBitmap(wallet.cardImagePath)
+    val primary = bank?.let { Color(it.primaryColor) } ?: walletColor(wallet)
+    val secondary = bank?.let { Color(it.secondaryColor) } ?: lerp(primary, Color(0xFF0B0C1A), 0.45f)
     val shape = RoundedCornerShape(24.dp)
-    Column(
+
+    Box(
         modifier
-            .shadow(14.dp, shape, clip = false, ambientColor = base.copy(alpha = 0.5f), spotColor = base.copy(alpha = 0.6f))
+            .shadow(14.dp, shape, clip = false, ambientColor = primary.copy(alpha = 0.5f), spotColor = primary.copy(alpha = 0.6f))
             .clip(shape)
-            .background(Brush.linearGradient(listOf(base, lerp(base, Color(0xFF0B0C1A), 0.45f))))
-            .drawBehind {
-                drawCircle(Color.White.copy(alpha = 0.10f), radius = size.height * 0.75f, center = Offset(size.width * 1.0f, 0f))
-                drawCircle(Color.White.copy(alpha = 0.07f), radius = size.height * 0.55f, center = Offset(size.width * 0.82f, size.height * 1.05f))
-            }
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.04f))), shape)
-            .padding(Spacing.lg),
+            .background(Brush.linearGradient(listOf(primary, secondary)))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.06f))), shape),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
-                Icon(walletTypeIcon(wallet.type), null, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Text(Currencies.flag(wallet.currency), fontSize = 18.sp)
+        if (cardBitmap != null) {
+            Image(
+                bitmap = cardBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.62f))
+                        )
+                    )
+            )
+        } else {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        drawCircle(Color.White.copy(alpha = 0.10f), radius = size.height * 0.75f, center = Offset(size.width * 1.0f, 0f))
+                        drawCircle(Color.White.copy(alpha = 0.07f), radius = size.height * 0.55f, center = Offset(size.width * 0.82f, size.height * 1.05f))
+                    }
+            )
         }
-        Spacer(Modifier.height(Spacing.lg))
-        Text(wallet.name, style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            f.money(balanceMinor, wallet.currency, compact = true),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+
+        Column(Modifier.fillMaxWidth().padding(Spacing.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (bank != null) {
+                    BankLogo(bank, size = 34.dp)
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text(
+                        bank.localizedName(isPersian),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White.copy(alpha = 0.92f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                } else {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                        Icon(walletTypeIcon(wallet.type), null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text(Currencies.flag(wallet.currency), fontSize = 18.sp)
+            }
+            Spacer(Modifier.height(Spacing.md))
+            Text(wallet.name, style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                f.money(balanceMinor, wallet.currency, compact = true),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!wallet.cardNumber.isNullOrBlank()) {
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = BankCatalog.formatCardMasked(wallet.cardNumber),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = Color.White.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

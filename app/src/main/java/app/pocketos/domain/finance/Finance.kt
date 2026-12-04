@@ -25,6 +25,11 @@ data class Wallet(
     val archived: Boolean,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val bankId: String? = null,
+    val cardNumber: String? = null,
+    val shebaNumber: String? = null,
+    val accountNumber: String? = null,
+    val cardImagePath: String? = null,
 )
 
 enum class TxType(val wire: String) {

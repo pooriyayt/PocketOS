@@ -1224,4 +1224,27 @@
     <string name="split_expense_payer_and_count">Paid by %1$s • %2$s shares</string>
     <string name="split_all_balances_zero">No outstanding balances</string>
     <string name="split_added_to_debts">Recorded in your Debts &amp; Receivables</string>
+
+    <!-- Profile -->
+    <string name="tap_to_edit_profile">Tap to set your name and photo</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="change_photo">Change photo</string>
+    <string name="remove_photo">Remove photo</string>
+    <string name="profile_name">Display name</string>
+    <string name="profile_name_hint">Your name</string>
+
+    <!-- Bank cards & account numbers -->
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+    <string name="copy_card_number">Copy card</string>
+    <string name="copy_sheba">Copy Sheba</string>
+    <string name="copy_account_number">Copy account</string>
+    <string name="select_bank">Select bank</string>
+    <string name="card_number">Card number</string>
+    <string name="sheba_number">Sheba (IBAN)</string>
+    <string name="account_number">Account number</string>
+    <string name="account_number_hint">Optional</string>
+    <string name="add_card_photo">Add card photo</string>
+    <string name="change_card_photo">Change card photo</string>
+    <string name="search_bank_hint">Bank name…</string>
+    <string name="clear_bank_selection">Clear bank selection</string>
 </resources>

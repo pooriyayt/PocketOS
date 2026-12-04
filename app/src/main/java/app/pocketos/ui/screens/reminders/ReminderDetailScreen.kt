@@ -218,11 +218,26 @@ fun ReminderDetailScreen(nav: NavController, id: String) {
 @Composable
 fun InfoRow(icon: ImageVector, label: String, value: String) {
     val c = LocalPocketColors.current
-    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = c.textSecondary, modifier = Modifier.size(20.dp))
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(icon, null, tint = c.textSecondary, modifier = Modifier.padding(top = 2.dp).size(20.dp))
         Spacer(Modifier.width(Spacing.md))
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.textSecondary,
+            maxLines = 2,
+        )
+        Spacer(Modifier.width(Spacing.md))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.textPrimary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

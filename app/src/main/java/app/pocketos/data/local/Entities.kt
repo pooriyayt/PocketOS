@@ -135,6 +135,11 @@ data class WalletEntity(
     val archived: Boolean,
     val createdAt: Long,
     val updatedAt: Long,
+    val bankId: String? = null,
+    val cardNumber: String? = null,
+    val shebaNumber: String? = null,
+    val accountNumber: String? = null,
+    val cardImagePath: String? = null,
 )
 
 /** Accounting: one income, expense or transfer. [date] is ISO yyyy-MM-dd. */

@@ -19,14 +19,15 @@ import androidx.room.RoomDatabase
         DebtEntity::class,
         CheckEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    // v2 adds wallets/transactions, v3 installments/debts, v4 checks; Room generates the
-    // migrations from the exported schemas.
+    // v2 adds wallets/transactions, v3 installments/debts, v4 checks, v5 bank card details;
+    // Room generates the migrations from the exported schemas.
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class PocketDatabase : RoomDatabase() {

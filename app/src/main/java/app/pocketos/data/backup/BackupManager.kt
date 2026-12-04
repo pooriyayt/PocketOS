@@ -146,6 +146,10 @@ class BackupManager(
                     put("archived", w.archived)
                     put("created_at", w.createdAt)
                     put("updated_at", w.updatedAt)
+                    w.bankId?.let { put("bank_id", it) }
+                    w.cardNumber?.let { put("card_number", it) }
+                    w.shebaNumber?.let { put("sheba_number", it) }
+                    w.accountNumber?.let { put("account_number", it) }
                 }
             }))
 
@@ -415,6 +419,10 @@ class BackupManager(
                 archived = obj["archived"]?.jsonPrimitive?.booleanOrNull ?: false,
                 createdAt = obj["created_at"]?.jsonPrimitive?.longOrNull ?: now,
                 updatedAt = obj["updated_at"]?.jsonPrimitive?.longOrNull ?: now,
+                bankId = obj["bank_id"]?.jsonPrimitive?.contentOrNull,
+                cardNumber = obj["card_number"]?.jsonPrimitive?.contentOrNull,
+                shebaNumber = obj["sheba_number"]?.jsonPrimitive?.contentOrNull,
+                accountNumber = obj["account_number"]?.jsonPrimitive?.contentOrNull,
             )
         }
         wallets.forEach { db.wallets().upsert(it) }
